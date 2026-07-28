@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gerenciador de Pacotes - PKG API</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: { 500: '#6366f1', 600: '#4f46e5' }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- FontAwesome para Ícones -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen font-sans flex flex-col items-center p-4 sm:p-6">
+
+    <!-- Container Principal -->
+    <div class="w-full max-w-4xl space-y-6">
+        
+        <!-- Cabeçalho -->
+        <header class="flex flex-col sm:flex-row items-center justify-between gap-4 p-6 bg-slate-800/80 backdrop-blur rounded-2xl border border-slate-700 shadow-xl">
+            <div class="flex items-center gap-3">
+                <div class="p-3 bg-brand-500/10 rounded-xl text-brand-500">
+                    <i class="fa-solid fa-box-open text-2xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold">PKG Manager Console</h1>
+                    <p class="text-sm text-slate-400">Interface Web para gerenciamento de pacotes</p>
+                </div>
+            </div>
+            <button onclick="carregarInstalados()" class="w-full sm:w-auto px-4 py-2 bg-slate-700 hover:bg-slate-600 transition rounded-xl text-sm font-semibold flex items-center justify-center gap-2">
+                <i class="fa-solid fa-rotate text-xs"></i> Atualizar Lista
+            </button>
+        </header>
+
+        <!-- Formulário para Instalar Pacote -->
+        <section class="bg-slate-800/80 backdrop-blur p-6 rounded-2xl border border-slate-700 shadow-xl">
+            <h2 class="text-md font-semibold mb-3 flex items-center gap-2">
+                <i class="fa-solid fa-download text-brand-500"></i> Instalar Novo Pacote
+            </h2>
+            <form onsubmit="instalarPacote(event)" class="flex flex-col sm:flex-row gap-3">
+                <input type="text" id="inputPacote" placeholder="Ex: python, git, curl..." required
+                    class="flex-1 px-4 py-2.5 bg-slate-900 border border-slate-700 rounded-xl focus:outline-none focus:border-brand-500 text-sm placeholder-slate-500 transition">
+                <button type="submit" id="btnInstalar"
+                    class="px-6 py-2.5 bg-brand-600 hover:bg-brand-500 transition rounded-xl font-semibold text-sm flex items-center justify-center gap-2 shadow-lg shadow-brand-600/20">
+                    <i class="fa-solid fa-plus"></i> Instalar
+                </button>
+            </form>
+        </section>
+
+        <!-- Lista de Pacotes e Logs -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            
+            <!-- Pacotes Instalados -->
+            <section class="bg-slate-800/80 backdrop-blur p-6 rounded-2xl border border-slate-700 shadow-xl flex flex-col h-[420px]">
+                <h2 class="text-md font-semibold mb-3 flex items-center justify-between">
+                    <span class="flex items-center gap-2"><i class="fa-solid fa-[#10b981] fa-list text-emerald-400"></i> Pacotes Instalados</span>
+                    <span id="badgeTotal" class="text-xs bg-slate-700 px-2.5 py-1 rounded-full text-slate-300">0 pacotes</span>
+                </h2>
+                
+                <div id="listaPacotes" class="flex-1 overflow-y-auto space-y-2 pr-1 custom-scrollbar">
+                    <p class="text-slate-500 text-sm text-center py-8">Carregando pacotes...</p>
+                </div>
+            </section>
+
+            <!-- Console de Saída (Logs) -->
+            <section class="bg-slate-800/80 backdrop-blur p-6 rounded-2xl border border-slate-700 shadow-xl flex flex-col h-[420px]">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-md font-semibold flex items-center gap-2">
+                        <i class="fa-solid fa-terminal text-amber-400"></i> Saída do Terminal
+                    </h2>
+                    <button onclick="limparTerminal()" class="text-xs text-slate-400 hover:text-slate-200">Limpar</button>
+                </div>
+                <div id="terminal" class="flex-1 bg-slate-950 p-4 rounded-xl border border-slate-800 font-mono text-xs text-slate-300 overflow-y-auto whitespace-pre-wrap">
+                    <span class="text-slate-600">// Aguardando comandos...</span>
+                </div>
+            </section>
+
+        </div>
+    </div>
+
+    <!-- Script de Integração com o Flask -->
+    <script>
+        // Altere caso seu backend rode em outra URL/Porta
+        const API_URL = '';
+
+        function logConsole(mensagem, tipo = 'info') {
+            const terminal = document.getElementById('terminal');
+            const data = new Date().toLocaleTimeString();
+            let cor = 'text-slate-300';
+            
+            if (tipo === 'erro') cor = 'text-rose-400';
+            if (tipo === 'sucesso') cor = 'text-emerald-400';
+
+            terminal.innerHTML += `\n<span class="${cor}">[${data}] ${mensagem}</span>`;
+            terminal.scrollTop = terminal.scrollHeight;
+        }
+
+        function limparTerminal() {
+            document.getElementById('terminal').innerHTML = '<span class="text-slate-600">// Terminal limpo.</span>';
+        }
+
+        // 1. Buscar Pacotes Instalados
+        async function carregarInstalados() {
+            const lista = document.getElementById('listaPacotes');
+            lista.innerHTML = '<p class="text-slate-500 text-sm text-center py-8">Carregando...</p>';
+
+            try {
+                const res = await fetch(`${API_URL}/installed`);
+                const data = await res.json();
+                
+                // Trata a string do stdout para virar uma lista
+                const linhas = data.resultado.split('\n').filter(line => line.trim() !== '');
+                document.getElementById('badgeTotal').innerText = `${linhas.length} pacotes`;
+
+                if (linhas.length === 0) {
+                    lista.innerHTML = '<p class="text-slate-500 text-sm text-center py-8">Nenhum pacote encontrado.</p>';
+                    return;
+                }
+
+                lista.innerHTML = '';
+                linhas.forEach(pkgLine => {
+                    const nomePkg = pkgLine.split('/')[0].trim(); // Extrai apenas o nome do pacote
+
+                    const card = document.createElement('div');
+                    card.className = "flex items-center justify-between p-3 bg-slate-900/60 hover:bg-slate-900 rounded-xl border border-slate-800 transition group";
+                    card.innerHTML = `
+                        <span class="font-mono text-sm font-medium text-slate-200">${nomePkg}</span>
+                        <button onclick="deletarPacote('${nomePkg}')" title="Deletar pacote"
+                            class="p-2 text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition opacity-80 group-hover:opacity-100">
+                            <i class="fa-solid fa-trash-can text-sm"></i>
+                        </button>
+                    `;
+                    lista.appendChild(card);
+                });
+
+                logConsole('Lista de pacotes atualizada com sucesso.', 'sucesso');
+            } catch (err) {
+                lista.innerHTML = '<p class="text-rose-400 text-sm text-center py-8">Erro ao conectar com a API.</p>';
+                logConsole(`Erro de conexão: ${err.message}`, 'erro');
+            }
+        }
+
+        // 2. Instalar Pacote
+        async function instalarPacote(event) {
+            event.preventDefault();
+            const input = document.getElementById('inputPacote');
+            const btn = document.getElementById('btnInstalar');
+            const pacote = input.value.trim();
+
+            if (!pacote) return;
+
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner animate-spin"></i> Instalando...';
+            logConsole(`Iniciando instalação de "${pacote}"...`);
+
+            try {
+                const res = await fetch(`${API_URL}/install/${pacote}`, { method: 'POST' });
+                const data = await res.json();
+
+                if (res.ok) {
+                    logConsole(`SUCESSO: ${data.mensagem}`, 'sucesso');
+                    if (data.detalhes) logConsole(data.detalhes);
+                    input.value = '';
+                    carregarInstalados();
+                } else {
+                    logConsole(`ERRO: ${data.erro}`, 'erro');
+                    if (data.detalhes_do_erro) logConsole(data.detalhes_do_erro, 'erro');
+                }
+            } catch (err) {
+                logConsole(`Falha na requisição: ${err.message}`, 'erro');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fa-solid fa-plus"></i> Instalar';
+            }
+        }
+
+        // 3. Deletar Pacote
+        async function deletarPacote(pacote) {
+            if (!confirm(`Tem certeza que deseja remover o pacote "${pacote}"?`)) return;
+
+            logConsole(`Removendo pacote "${pacote}"...`);
+
+            try {
+                const res = await fetch(`${API_URL}/delete/${pacote}`, { method: 'POST' });
+                const data = await res.json();
+
+                if (res.ok) {
+                    logConsole(`REMOVIDO: ${data.menssagem || 'Pacote removido!'}`, 'sucesso');
+                    if (data.detalhes) logConsole(data.detalhes);
+                    carregarInstalados();
+                } else {
+                    logConsole(`ERRO: ${data.erro}`, 'erro');
+                    if (data.detalhes) logConsole(data.detalhes, 'erro');
+                }
+            } catch (err) {
+                logConsole(`Falha ao remover pacote: ${err.message}`, 'erro');
+            }
+        }
+
+        // Carrega a lista automaticamente ao abrir a página
+        window.onload = carregarInstalados;
+    </script>
+</body>
+</html>
+
