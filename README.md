@@ -1,17 +1,4 @@
-📦 PKG Manager API & Console
-
-<p align="center">"Python" (https://img.shields.io/badge/Python-3.x-blue?logo=python)
-"Flask" (https://img.shields.io/badge/Flask-Web%20Framework-black?logo=flask)
-"REST API" (https://img.shields.io/badge/API-REST-success)
-"Linux" (https://img.shields.io/badge/Linux-Compatible-FCC624?logo=linux&logoColor=black)
-"Termux" (https://img.shields.io/badge/Termux-Supported-000000?logo=termux)
-"License" (https://img.shields.io/badge/License-MIT-green)
-
-</p>Uma interface Web moderna e uma API REST desenvolvidas em Python + Flask para gerenciar remotamente o gerenciador de pacotes pkg do Termux e sistemas Linux compatíveis.
-
-O projeto oferece uma forma simples e intuitiva de instalar, remover e listar pacotes diretamente pelo navegador ou através de requisições HTTP, além de acompanhar toda a saída dos comandos em tempo real.
-
----
+📦 PKG Manager API 
 
 📑 Índice
 
